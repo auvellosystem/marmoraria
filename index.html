@@ -33,18 +33,25 @@ form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:
 #joy{position:absolute;left:10px;bottom:46px;display:none;grid-template-columns:repeat(3,44px);gap:4px;z-index:5}
 @media(pointer:coarse){#joy{display:grid}}
 </style></head><body>
-<nav><b>Marmoraria 3D <small style="color:var(--m);font-weight:400">v4</small></b><button data-v="v3" class="on">Galpão 3D</button><button data-v="vg">Galeria</button><button data-v="va">Admin</button><span id="st" style="margin-left:auto;color:var(--m)"></span><button id="lgn" style="display:none"></button></nav>
+<nav><b>Marmoraria 3D <small style="color:var(--m);font-weight:400">v6</small></b><button data-v="v3" class="on">Galpão 3D</button><button data-v="vg">Galeria</button><button data-v="vc">Catálogo</button><button data-v="va">Admin</button><span id="st" style="margin-left:auto;color:var(--m)"></span><button id="lgn" style="display:none"></button></nav>
 <main>
 <section id="v3" class="view on"><canvas id="cv"></canvas><div id="cross"></div>
 <div id="hud"><input id="q" placeholder="Buscar material, código, cor, fornecedor…" style="width:260px"><button id="bq">Buscar</button></div>
 <div id="res"></div><div id="card" class="card"></div>
-<div id="hint">Clique no galpão para entrar · WASD mover · Shift correr · Mouse olhar · Esc liberar · Clique: selecionar chapa</div>
+<div id="hint">WASD andar · Shift correr · Arraste o mouse (ou setas / Q E) para olhar enquanto anda · Clique na chapa: dados · Clique no chão: modo jogo (Esc sai)</div>
 <div id="joy"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div></section>
 <section id="vg" class="view"><div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><input id="gq" placeholder="Pesquisar"><select id="gt"><option value="">Tipo</option></select><select id="gs"><option value="">Situação</option><option>DISPONIVEL</option><option>RESERVADA</option><option>VENDIDA</option><option>BLOQUEADA</option></select></div><div id="gg" class="grid"></div></section>
+<section id="vc" class="view"><input id="cq" placeholder="Pesquisar material, tipo ou cor" style="margin-bottom:10px;width:280px"><div id="cg" class="grid"></div></section>
 <section id="va" class="view"><div class="kpis" id="kp"></div><div class="card" id="ch"></div>
+<div class="card" id="ly"><h3>Layout do galpão: setores, corredores e cavaletes</h3>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input id="ls_n" placeholder="Novo setor (ex.: C)" style="width:150px"><button id="ls_b">+ Setor</button><select id="lc_s"></select><input id="lc_n" placeholder="Novo corredor (ex.: 03)" style="width:160px"><button id="lc_b">+ Corredor</button></div>
+<form id="lef"><label>Cód. do cavalete<input id="le_c" placeholder="C01"></label><label>Setor<select id="le_s"></select></label><label>Corredor<select id="le_r"></select></label><label>Comprimento (m)<input id="le_l" type="number" step="any" value="15"></label><label>Posição X (m)<input id="le_x" type="number" step="any" value="0"></label><label>Posição Z (m)<input id="le_z" type="number" step="any" value="0"></label></form>
+<p><button class="pri" id="le_b">Salvar cavalete</button> <button id="le_n">Novo</button> <small style="color:var(--m)">Com X e Z em 0 o sistema escolhe um lugar livre. Arraste os cavaletes no mapa para reposicionar.</small></p>
+<div id="lmap" style="overflow:auto"></div><div id="llist" style="margin-top:8px"></div></div>
 <div class="card"><h3 id="ft">Nova chapa</h3><form id="f"></form><p><button class="pri" id="sv">Salvar</button> <button id="nw">Limpar</button> <button id="demo">Carregar chapas de exemplo</button> <button id="clr">Excluir exemplos</button></p></div>
 <div class="card" style="overflow:auto"><table id="tb"></table></div><div class="card"><h3>Histórico</h3><div id="lg"></div></div></section>
 </main><div id="lm" style="display:none;position:fixed;inset:0;background:#000b;z-index:30;align-items:center;justify-content:center"><div class="card" style="display:flex;flex-direction:column;gap:8px;width:300px;max-width:90%"><b>Login do administrador</b><input id="le" type="email" placeholder="E-mail" autocomplete="username"><input id="lp" type="password" placeholder="Senha" autocomplete="current-password"><div id="lerr" style="color:#f85149;font-size:12px;min-height:14px"></div><button class="pri" id="ld">Entrar</button><button id="lc">Cancelar</button></div></div>
+<div id="cm" style="display:none;position:fixed;inset:0;background:#000b;z-index:25;align-items:center;justify-content:center"><div class="card" style="width:min(520px,94%);max-height:88%;overflow:auto"></div></div>
 <div id="big"><img id="bi"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -52,7 +59,9 @@ form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:
 <script>
 const $=s=>document.querySelector(s),ST={DISPONIVEL:'Disponível',RESERVADA:'Reservada',VENDIDA:'Vendida',BLOQUEADA:'Bloqueada'};
 // Cavaletes (layout do galpão): código → posição, setor, corredor
-const EAS={A01:[-9,-18,'A','01'],A02:[9,-18,'A','01'],A03:[-9,-6,'A','02'],A04:[9,-6,'A','02'],B01:[-9,6,'B','01'],B02:[9,6,'B','01'],B03:[-9,18,'B','02'],B04:[9,18,'B','02']};
+const DEF=[{kind:'sector',name:'A'},{kind:'sector',name:'B'},...['A','B'].flatMap(x=>['01','02'].map(n=>({kind:'corridor',sector:x,name:n}))),...Object.entries({A01:[-9,-18,'A','01'],A02:[9,-18,'A','01'],A03:[-9,-6,'A','02'],A04:[9,-6,'A','02'],B01:[-9,6,'B','01'],B02:[9,6,'B','01'],B03:[-9,18,'B','02'],B04:[9,18,'B','02']}).map(([code,v])=>({kind:'easel',code,x:v[0],z:v[1],sector:v[2],corr:v[3],len:15}))];
+let EAS={},lay=[];const LAY=()=>lay.length?lay:DEF;
+function rebuildEAS(){EAS={};LAY().filter(i=>i.kind==='easel').forEach(e=>EAS[e.code]=[+e.x,+e.z,e.sector,e.corr,+e.len||15])}rebuildEAS();
 let slabs=[],logs=[],db=null,assets=null,sel=null,editId=null,sortK='code',mem=0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f2=n=>(+n||0).toFixed(2).replace('.',','),area=s=>s.L*s.H,tot=s=>area(s)*s.avail;
@@ -60,8 +69,8 @@ const url=s=>s.photo||'';
 // ---------- persistência (Supabase ou modo local) ----------
 const CFG=window.CFG||{};let sb=null,user=null;const LS=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
 function lsave(){try{localStorage.setItem('marm_slabs',JSON.stringify(slabs.map(({_m,...x})=>x)));localStorage.setItem('marm_log',JSON.stringify(logs))}catch(e){alert('Armazenamento local cheio (fotos grandes). Configure o Supabase.')}}
-async function load(){const[a,b]=await Promise.all([sb.from('slabs').select('id,data'),sb.from('log').select('data').order('t',{ascending:false}).limit(30)]);
- if(a.error){$('#st').textContent='Erro: '+a.error.message;return}slabs=a.data.map(r=>({id:r.id,...r.data}));logs=(b.data||[]).map(r=>r.data);refresh();drawLog()}
+async function load(){const[a,b,c]=await Promise.all([sb.from('slabs').select('id,data'),sb.from('log').select('data').order('t',{ascending:false}).limit(30),sb.from('layout').select('id,data')]);
+ if(a.error){$('#st').textContent='Erro: '+a.error.message;return}slabs=a.data.map(r=>({id:r.id,...r.data}));logs=(b.data||[]).map(r=>r.data);lay=c.error?[]:c.data.map(r=>({id:r.id,...r.data}));rebuildEAS();buildEasels();refresh();drawLog()}
 const reload=()=>sb?load():(refresh(),drawLog());
 function authUI(){$('#lgn').style.display='';$('#lgn').textContent=user?'Sair ('+user.email+')':'Entrar (admin)';$('#st').textContent=user?'Admin conectado':'Somente consulta'}
 $('#lgn').onclick=async()=>{if(user){await sb.auth.signOut();return}$('#lerr').textContent=sb?'':'Supabase não configurado: preencha o config.js.';$('#lm').style.display='flex';$('#le').focus()};
@@ -71,7 +80,7 @@ $('#ld').onclick=doLogin;$('#lp').onkeydown=e=>{e.stopPropagation();if(e.key==='
 async function initDB(){
  if(CFG.url&&CFG.key&&window.supabase){sb=supabase.createClient(CFG.url,CFG.key);const{data}=await sb.auth.getSession();user=data.session?.user||null;
   sb.auth.onAuthStateChange((_e,x)=>{user=x?.user||null;authUI()});authUI();await load();sb.channel('rt').on('postgres_changes',{event:'*',schema:'public'},load).subscribe();return}
- $('#lgn').style.display='';slabs=LS('marm_slabs');logs=LS('marm_log');$('#st').textContent='Modo local (Supabase não configurado)';refresh();drawLog()}
+ $('#lgn').style.display='';slabs=LS('marm_slabs');logs=LS('marm_log');lay=LS('marm_layout');rebuildEAS();buildEasels();$('#st').textContent='Modo local (Supabase não configurado)';refresh();drawLog()}
 async function save(s,msg,q){const id=s.id||('s'+Date.now()+Math.random().toString(36).slice(2,5));const d={...s};delete d.id;delete d._m;
  if(sb){if(!user)return alert('Entre como administrador para gravar.');const e=(await sb.from('slabs').upsert({id,data:d})).error;if(e)return alert(e.message);
   const t=Date.now();await sb.from('log').insert({t,data:{t,code:s.code,msg}});if(!q)await load()}
@@ -83,9 +92,9 @@ async function upl(f){if(!sb)return new Promise((r,j)=>{const im=new Image;im.on
  const p='slabs/'+Date.now()+'-'+f.name.replace(/[^\w.]/g,'_'),e=(await sb.storage.from('fotos').upload(p,f)).error;if(e)throw e;return sb.storage.from('fotos').getPublicUrl(p).data.publicUrl}
 // ---------- cena 3D ----------
 const R=new THREE.WebGLRenderer({canvas:$('#cv'),antialias:true}),S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.1,120);
-S.background=new THREE.Color(0x20242a);S.fog=new THREE.Fog(0x20242a,25,70);C.position.set(0,1.7,0);C.rotation.order='YXZ';
+S.background=new THREE.Color(0x20242a);R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;S.fog=new THREE.Fog(0x20242a,25,70);C.position.set(0,1.7,0);C.rotation.order='YXZ';
 S.add(new THREE.HemisphereLight(0xffffff,0x444444,.8));
-const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,56),new THREE.MeshStandardMaterial({color:0x6b6e72,roughness:.95}));fl.rotation.x=-Math.PI/2;S.add(fl);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,56),new THREE.MeshStandardMaterial({color:0x6b6e72,roughness:.95}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;S.add(fl);const DL=new THREE.DirectionalLight(0xffffff,.8);DL.position.set(-15,30,12);DL.castShadow=true;DL.shadow.mapSize.set(2048,2048);Object.assign(DL.shadow.camera,{left:-34,right:34,top:30,bottom:-30,near:5,far:80});DL.shadow.bias=-.0004;S.add(DL);
 const wm=new THREE.MeshStandardMaterial({color:0x9a9ea3,roughness:.9}),W=[[60,8,.5,0,4,-28],[60,8,.5,0,4,28],[.5,8,56,-30,4,0],[.5,8,56,30,4,0]];
 W.forEach(w=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w[0],w[1],w[2]),wm);m.position.set(w[3],w[4],w[5]);S.add(m)});
 for(let x=-24;x<=24;x+=12){const b=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,56),new THREE.MeshStandardMaterial({color:0x2d4a6b}));b.position.set(x,7.8,0);S.add(b);
@@ -94,31 +103,51 @@ function label(t,w=3){const c=document.createElement('canvas');c.width=256;c.hei
  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:2}));return m}
 const eg=new THREE.Group(),sg=new THREE.Group(),obs=[];S.add(eg,sg);
 const fm=new THREE.MeshStandardMaterial({color:0x3a3f46,metalness:.6,roughness:.5});
-for(const[k,[x,z,sc,co]]of Object.entries(EAS)){const b=new THREE.Mesh(new THREE.BoxGeometry(15,.25,1.6),fm);b.position.set(x,.12,z);eg.add(b);
- for(let i=-7;i<=7;i+=3.5){const p=new THREE.Mesh(new THREE.BoxGeometry(.2,2.2,1.6),fm);p.position.set(x+i,1.1,z);eg.add(p)}
- const l=label(`${k} · Corr ${co}`);l.position.set(x,3.4,z);eg.add(l);obs.push([x-7.8,x+7.8,z-1.1,z+1.1])}
-const l1=label('SETOR A',6);l1.position.set(0,5,-27.6);S.add(l1);const l2=label('SETOR B',6);l2.position.set(0,5,27.6);l2.rotation.y=Math.PI;S.add(l2);
+function buildEasels(){while(eg.children.length)eg.remove(eg.children[0]);obs.length=0;const sec={};
+ for(const[k,[x,z,sc,co,len]]of Object.entries(EAS)){const b=new THREE.Mesh(new THREE.BoxGeometry(len,.25,1.6),fm);b.position.set(x,.12,z);eg.add(b);
+  for(let i=0;i<=len;i+=3.5){const p=new THREE.Mesh(new THREE.BoxGeometry(.2,2.2,1.6),fm);p.position.set(x-len/2+i,1.1,z);eg.add(p)}
+  const l=label(`${k} · Corr ${co}`);l.position.set(x,3.4,z);eg.add(l);obs.push([x-len/2-.8,x+len/2+.8,z-1.1,z+1.1]);(sec[sc]=sec[sc]||[]).push([x,z])}
+ for(const n in sec){const q=sec[n],l=label('SETOR '+n,6);l.position.set(q.reduce((t,p)=>t+p[0],0)/q.length,5.2,Math.min(...q.map(p=>p[1]))-2.2);eg.add(l)}}
+buildEasels();
 const TL=new THREE.TextureLoader().setCrossOrigin('anonymous'),tc={};
-function proc(s){let h=0;for(const c of(s.name||'x'))h=(h*31+c.charCodeAt(0))>>>0;const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
- const hue=h%360,sat=s.type==='Granito'?10+h%30:10;g.fillStyle=`hsl(${hue},${sat}%,${55+h%25}%)`;g.fillRect(0,0,256,256);
- for(let i=0;i<14;i++){g.strokeStyle=`hsla(${hue},${sat+20}%,${20+h%30}%,.35)`;g.lineWidth=1+i%3;g.beginPath();let x=Math.random()*256,y=0;g.moveTo(x,y);for(let j=0;j<8;j++){x+=Math.random()*60-30;y+=32;g.lineTo(x,y)}g.stroke()}
- return new THREE.CanvasTexture(c)}
-function tex(s){const k=s.photo||'p'+s.name;if(!tc[k])tc[k]=s.photo?TL.load(url(s),t=>{t.anisotropy=4},0,()=>{}):proc(s);return tc[k]}
+const PAL={'Branco Itaúnas':['#d9d8d3','#6b6b6b','g'],'Preto São Gabriel':['#16171a','#3a3b40','g'],'Verde Ubatuba':['#1d2b25','#4f6b5b','g'],'Branco Dallas':['#d8d3cc','#8a6f6a','g'],'Cinza Andorinha':['#9a9c9e','#3b3d40','g'],'Amarelo Ornamental':['#c9a56a','#5a3b22','g'],'Preto Absoluto':['#0d0e10','#25262a','g'],'Marrom Absoluto':['#2b1d17','#5a4034','g'],'Taj Mahal':['#e4d9c3','#b9a583','q'],'Azul Macaúbas':['#6f93b0','#e8eef2','q'],'Verde Alpi':['#4a6b55','#c8d6c9','q'],'Carrara Branco':['#e9e9e7','#8e9298','m'],'Calacatta Gold':['#f1eee8','#b08d57','m'],'Nero Marquina':['#121214','#e6e6e6','m'],'Bege Bahia':['#d8c3a0','#bfa57f','m'],'Travertino Romano':['#d9c7a8','#a88f6d','m'],'Crema Marfil':['#e0cfa9','#c1a97c','m'],'Quartzo Branco Absoluto':['#f0f0ee','#d6d6d4','z'],'Quartzo Cinza Concreto':['#8d8f91','#6b6d70','z'],'Quartzo Calacatta Veios':['#f2f1ee','#7f858c','m']};
+const CW={Branco:'#e6e6e3',Preto:'#18181a',Cinza:'#9a9c9e',Verde:'#3f5a4a',Azul:'#6f8fae',Bege:'#d8c8a8',Creme:'#e3d3ae',Marrom:'#4a3328',Amarelo:'#c9a56a'};
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function mkNoise(seed){let h=seed>>>0;const P=new Float32Array(1024);for(let i=0;i<1024;i++){h=(h*1664525+1013904223)>>>0;P[i]=h/4294967296}
+ const g=(a,b)=>P[(a&31)*32+(b&31)],v=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),w=yf*yf*(3-2*yf);return g(xi,yi)*(1-u)*(1-w)+g(xi+1,yi)*u*(1-w)+g(xi,yi+1)*(1-u)*w+g(xi+1,yi+1)*u*w};
+ return(x,y,o=4)=>{let a=0,f=1,m=.5;for(let i=0;i<o;i++){a+=v(x*f,y*f)*m;f*=2;m*=.5}return a}}
+function proc(s){let h=0;for(const c of(s.name||'x'))h=(h*31+c.charCodeAt(0))>>>0;
+ const P=PAL[s.name]||[CW[Object.keys(CW).find(k=>(s.color||'').includes(k))]||'#bdbdbd','#555555',{Granito:'g','Mármore':'m',Quartzito:'q',Quartzo:'z'}[s.type]||'g'];
+ const b=hx(P[0]),c2=hx(P[1]),k=P[2],N=mkNoise(h),N2=mkNoise(h+7),Z=384,cv=document.createElement('canvas');cv.width=cv.height=Z;const g=cv.getContext('2d'),im=g.createImageData(Z,Z),sm=(a,c,x)=>{x=Math.max(0,Math.min(1,(x-a)/(c-a)));return x*x*(3-2*x)};
+ for(let j=0;j<Z;j++)for(let i=0;i<Z;i++){const x=i/Z*4,y=j/Z*4,n=N(x,y,4);let t=0;
+  if(k==='g')t=sm(.56,.7,N2(x*14,y*14,2))*.85;
+  else if(k==='m'){const w=N(x*.7,y*.7,5)*4,v=1-Math.abs(Math.sin((x*.9+y*.5+w)*3.14159));t=Math.pow(v,14)*.95+Math.pow(1-Math.abs(Math.sin((x*.4-y*.8+w*1.3)*3.14159)),22)*.4+sm(.55,.8,n)*.12}
+  else if(k==='q')t=sm(.42,.72,N(x*.6+y*.3,y*3,5))*.85;
+  else t=N2(x*30,y*30,2)*.5+n*.1;
+  t=Math.min(1,t);const l=.93+.14*N2(x*.8,y*.8,3),o=(j*Z+i)*4;for(let q=0;q<3;q++)im.data[o+q]=Math.max(0,Math.min(255,(b[q]*(1-t)+c2[q]*t)*l));im.data[o+3]=255}
+ g.putImageData(im,0,0);const T=new THREE.CanvasTexture(cv);T.encoding=THREE.sRGBEncoding;T.anisotropy=8;return T}
+const ENV=(()=>{const f=[];for(let i=0;i<6;i++){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,64);gr.addColorStop(0,i==2?'#fff':'#c9d1da');gr.addColorStop(1,i==3?'#222':'#555');g.fillStyle=gr;g.fillRect(0,0,64,64);if(i!=3){g.fillStyle='#fff';g.fillRect(8,10,48,8);g.fillRect(8,30,48,6)}f.push(c)}const t=new THREE.CubeTexture(f);t.encoding=THREE.sRGBEncoding;t.needsUpdate=true;return t})();
+const face=s=>new THREE.MeshPhysicalMaterial({map:tex(s),roughness:.28,metalness:0,clearcoat:.7,clearcoatRoughness:.08,envMap:ENV,envMapIntensity:.8,color:s.status==='VENDIDA'?0xbb9999:0xffffff});
+const edge=s=>new THREE.MeshStandardMaterial({color:(PAL[s.name]||['#aaaaaa'])[0],roughness:.7});
+const pu={},procURL=s=>pu[s.name]||(pu[s.name]=tex(s).image.toDataURL('image/jpeg',.8)),pic=s=>s.photo?url(s):procURL(s);
+function tex(s){const k=s.photo||'p'+s.name;if(!tc[k]){if(s.photo){const t=TL.load(url(s),()=>{},0,()=>{});t.encoding=THREE.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy();tc[k]=t}else tc[k]=proc(s)}return tc[k]}
 const pick=[];let hl=null;
 function build(){while(sg.children.length)sg.remove(sg.children[0]);pick.length=0;
  const by={};slabs.forEach(s=>{if(EAS[s.easel])(by[s.easel]=by[s.easel]||[]).push(s)});
- for(const k in by){const[x,z]=EAS[k];let cx=x-7;by[k].sort((a,b)=>a.pos-b.pos).forEach(s=>{
-  const w=+s.L||3,h=+s.H||1.9,t=Math.max(.02,(+s.esp||2)/100);cx+=w/2+.15;if(cx+w/2>x+7.6)return;
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),[0,1,2,3,4,5].map(i=>i>3?new THREE.MeshStandardMaterial({map:tex(s),roughness:.25,metalness:.1,color:s.status==='VENDIDA'?0x886666:0xffffff}):new THREE.MeshStandardMaterial({color:0xaaaaaa})));
-  m.position.set(cx,h/2+.25,z);m.rotation.x=.06;m.userData.s=s;sg.add(m);pick.push(m);s._m=m;cx+=w/2});}
+ for(const k in by){const[x,z,,,len]=EAS[k],L2=len/2;let cx=x-L2+.5;by[k].sort((a,b)=>a.pos-b.pos).forEach(s=>{
+  const w=+s.L||3,h=+s.H||1.9,t=Math.max(.02,(+s.esp||2)/100);cx+=w/2+.15;if(cx+w/2>x+L2+.1)return;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),[edge(s),edge(s),edge(s),edge(s),face(s),face(s)]);
+  m.position.set(cx,h/2+.25,z);m.rotation.x=.06;m.castShadow=m.receiveShadow=true;m.userData.s=s;sg.add(m);pick.push(m);s._m=m;cx+=w/2});}
  if(sel)hilite(sel)}
 function hilite(id){sel=id;if(hl){S.remove(hl);hl=null}const s=slabs.find(x=>x.id===id);if(!s||!s._m)return;
  hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s.L*1.02,s.H*1.02,.1)),new THREE.LineBasicMaterial({color:0xe0a526}));hl.position.copy(s._m.position);hl.rotation.copy(s._m.rotation);S.add(hl)}
 // ---------- navegação ----------
 const K={},ray=new THREE.Raycaster();let yaw=0,pit=0,locked=false;
-addEventListener('keydown',e=>K[e.key.toLowerCase()]=1);addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);
-$('#cv').addEventListener('click',e=>{if(!locked&&matchMedia('(pointer:fine)').matches){$('#cv').requestPointerLock();return}
- const p=locked?new THREE.Vector2(0,0):new THREE.Vector2(e.offsetX/e.target.clientWidth*2-1,-(e.offsetY/e.target.clientHeight)*2+1);ray.setFromCamera(p,C);const h=ray.intersectObjects(pick)[0];if(h)show(h.object.userData.s.id)});
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')&&e.target.tagName!=='INPUT'&&e.target.tagName!=='SELECT')e.preventDefault();K[e.key.toLowerCase()]=1});addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
+let dn=null,mv=false;$('#cv').addEventListener('mousedown',e=>{dn=[e.clientX,e.clientY];mv=false});addEventListener('mouseup',()=>dn=null);
+addEventListener('mousemove',e=>{if(dn&&!locked){const dx=e.clientX-dn[0],dy=e.clientY-dn[1];if(Math.abs(dx)+Math.abs(dy)>3)mv=true;yaw-=dx*.004;pit=Math.max(-1.2,Math.min(1.2,pit-dy*.004));dn=[e.clientX,e.clientY]}});
+$('#cv').addEventListener('click',e=>{if(mv){mv=false;return}
+ const p=locked?new THREE.Vector2(0,0):new THREE.Vector2(e.offsetX/e.target.clientWidth*2-1,-(e.offsetY/e.target.clientHeight)*2+1);ray.setFromCamera(p,C);const h=ray.intersectObjects(pick)[0];if(h)show(h.object.userData.s.id);else if(!locked&&matchMedia('(pointer:fine)').matches)$('#cv').requestPointerLock()});
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===$('#cv'));
 document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pit=Math.max(-1.2,Math.min(1.2,pit-e.movementY*.0022))});
 let tx=null;$('#cv').addEventListener('touchstart',e=>tx=e.touches[0]);$('#cv').addEventListener('touchmove',e=>{const t=e.touches[0];if(tx){yaw-=(t.clientX-tx.clientX)*.005;pit=Math.max(-1.2,Math.min(1.2,pit-(t.clientY-tx.clientY)*.005))}tx=t});
@@ -130,13 +159,13 @@ function loop(n){requestAnimationFrame(loop);const d=Math.min(.05,(n-T)/1e3);T=n
  const sp=(K.shift?7:3.2)*d,fx=(K.w?1:0)-(K.s?1:0),sx=(K.d?1:0)-(K.a?1:0);
  const dx=(-Math.sin(yaw)*fx+Math.cos(yaw)*sx)*sp,dz=(-Math.cos(yaw)*fx-Math.sin(yaw)*sx)*sp;
  if(free(C.position.x+dx,C.position.z))C.position.x+=dx;if(free(C.position.x,C.position.z+dz))C.position.z+=dz;
- C.rotation.set(pit,yaw,0);const w=$('#cv').clientWidth,h=$('#cv').clientHeight;if(R.domElement.width!=w*devicePixelRatio){R.setPixelRatio(devicePixelRatio);R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+ yaw+=((K.arrowleft||K.q?1:0)-(K.arrowright||K.e?1:0))*1.9*d;pit=Math.max(-1.2,Math.min(1.2,pit+((K.arrowup?1:0)-(K.arrowdown?1:0))*1.2*d));C.rotation.set(pit,yaw,0);const w=$('#cv').clientWidth,h=$('#cv').clientHeight;if(R.domElement.width!=w*devicePixelRatio){R.setPixelRatio(devicePixelRatio);R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
  R.render(S,C)}
 requestAnimationFrame(loop);
 // ---------- card e busca ----------
 function show(id){const s=slabs.find(x=>x.id===id);if(!s)return;hilite(id);const c=$('#card');c.style.display='block';
  c.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="tag ${s.status}">${ST[s.status]}</span><button id="cx">✕</button></div><h3>${esc(s.name)}</h3>
- ${s.photo?`<img src="${url(s)}" id="ci" style="cursor:zoom-in">`:'<div class=ph></div>'}<div style="font-size:12px;color:var(--m)">Clique na foto para ampliar</div>
+ <img src="${pic(s)}" id="ci" style="cursor:zoom-in"><div style="font-size:12px;color:var(--m)">Clique na foto para ampliar</div>
  <h4>IDENTIFICAÇÃO</h4>Código: ${esc(s.code)}<br>Tipo: ${esc(s.type)} · Cor: ${esc(s.color)}<br>Lote: ${esc(s.lot)}
  <h4>DIMENSÕES</h4>${f2(s.L)} × ${f2(s.H)} m · ${esp(s)} cm<br>Área individual: <b>${f2(area(s))} m²</b>
  <h4>ESTOQUE</h4>Disponíveis: ${s.avail} · Reservadas: ${s.res} · Vendidas: ${s.sold}<br>Metragem disponível: <b>${f2(tot(s))} m²</b>
@@ -146,12 +175,11 @@ function show(id){const s=slabs.find(x=>x.id===id);if(!s)return;hilite(id);const
 const esp=s=>f2(s.esp).replace(',00','');
 $('#big').onclick=()=>$('#big').style.display='none';
 const match=(s,q)=>!q||[s.name,s.code,s.type,s.color,s.supplier].join(' ').toLowerCase().includes(q.toLowerCase());
-function mini(s,extra=''){return`<div class="card">${s.photo?`<img src="${url(s)}">`:'<div class=ph></div>'}<b>${esc(s.name)}</b> <span class="tag ${s.status}">${ST[s.status]}</span><br><small>${esc(s.code)} · ${f2(s.L)}×${f2(s.H)} m<br>${s.avail} pç · ${f2(tot(s))} m²</small><br>${extra}</div>`}
+function mini(s,extra=''){return`<div class="card"><img src="${pic(s)}"><b>${esc(s.name)}</b> <span class="tag ${s.status}">${ST[s.status]}</span><br><small>${esc(s.code)} · ${f2(s.L)}×${f2(s.H)} m<br>${s.avail} pç · ${f2(tot(s))} m²</small><br>${extra}</div>`}
 function search(){const q=$('#q').value,r=$('#res');if(!q){r.style.display='none';return}r.style.display='block';
  const l=slabs.filter(s=>match(s,q));r.innerHTML=l.length?l.map(s=>mini(s,`<button class="pri" data-loc="${s.id}">LOCALIZAR NO GALPÃO</button>`)).join(''):'<div class=card>Nada encontrado</div>';
  r.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>locate(b.dataset.loc))}
-function locate(id){const s=slabs.find(x=>x.id==id);if(!s||!s._m){alert('Chapa sem cavalete válido.');return}go('v3');const p=s._m.position;C.position.set(p.x,1.7,p.z+(p.z<0?4:-4));
- yaw=p.z<0?0:Math.PI;pit=0;$('#res').style.display='none';show(id)}
+function locate(id){const s=slabs.find(x=>x.id==id);if(!s||!s._m){alert('Chapa sem cavalete válido.');return}go('v3');const p=s._m.position;let dz2=p.z<0?1:-1;if(!free(p.x,p.z+4*dz2))dz2=-dz2;C.position.set(p.x,1.7,p.z+4*dz2);yaw=dz2>0?0:Math.PI;pit=0;$('#res').style.display='none';show(id)}
 $('#bq').onclick=search;$('#q').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')search()};
 // ---------- galeria / dashboard / admin ----------
 function drawGal(){const t=$('#gt'),cur=t.value,ty=[...new Set(slabs.map(s=>s.type))].filter(Boolean);t.innerHTML='<option value="">Tipo</option>'+ty.map(x=>`<option ${x==cur?'selected':''}>${esc(x)}</option>`).join('');
@@ -159,22 +187,22 @@ function drawGal(){const t=$('#gt'),cur=t.value,ty=[...new Set(slabs.map(s=>s.ty
  $('#gg').querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>locate(b.dataset.loc))}
 ['gq','gt','gs'].forEach(i=>$('#'+i).oninput=drawGal);
 function drawDash(){const sm=k=>slabs.reduce((a,s)=>a+(+s[k]||0),0),by=st=>slabs.filter(s=>s.status===st).reduce((a,s)=>a+(s.avail||0),0);
- const k=[['Materiais',new Set(slabs.map(s=>s.name)).size],['Chapas',slabs.length],['Peças disponíveis',sm('avail')],['Metragem disp. m²',f2(slabs.reduce((a,s)=>a+(s.status==='VENDIDA'||s.status==='BLOQUEADA'?0:tot(s)),0))],['Reservadas',sm('res')],['Vendidas',sm('sold')],['Bloqueadas',slabs.filter(s=>s.status==='BLOQUEADA').length],['Cavaletes',Object.keys(EAS).length],['Setores',2]];
+ const k=[['Materiais',new Set(slabs.map(s=>s.name)).size],['Chapas',slabs.length],['Peças disponíveis',sm('avail')],['Metragem disp. m²',f2(slabs.reduce((a,s)=>a+(s.status==='VENDIDA'||s.status==='BLOQUEADA'?0:tot(s)),0))],['Reservadas',sm('res')],['Vendidas',sm('sold')],['Bloqueadas',slabs.filter(s=>s.status==='BLOQUEADA').length],['Cavaletes',Object.keys(EAS).length],['Setores',secs().length]];
  $('#kp').innerHTML=k.map(x=>`<div class="card kpi">${x[0]}<b>${x[1]}</b></div>`).join('');
  const tp={};slabs.forEach(s=>tp[s.type]=(tp[s.type]||0)+(s.status==='VENDIDA'?0:tot(s)));const mx=Math.max(1,...Object.values(tp));
  $('#ch').innerHTML='<b>m² disponíveis por tipo</b>'+Object.entries(tp).map(([t,v])=>`<div>${esc(t)} — ${f2(v)}<div class="bar" style="width:${v/mx*100}%"></div></div>`).join('')+'<b>Peças por situação</b>'+Object.keys(ST).map(st=>`<div>${ST[st]}: ${slabs.filter(s=>s.status===st).length} chapas</div>`).join('')}
 const FL=[['code','Código'],['name','Material'],['type','Tipo'],['color','Cor'],['supplier','Fornecedor'],['lot','Lote'],['L','Comprim. (m)','number'],['H','Altura (m)','number'],['esp','Espessura (cm)','number'],['qty','Peças','number'],['res','Reservadas','number'],['sold','Vendidas','number'],['easel','Cavalete'],['pos','Posição','number']];
-$('#f').innerHTML=FL.map(([k,l,t])=>k==='easel'?`<label>${l}<select id="f_${k}">${Object.keys(EAS).map(e=>`<option>${e}</option>`).join('')}</select></label>`:`<label>${l}<input id="f_${k}" type="${t||'text'}" step="any"></label>`).join('')+
+$('#f').innerHTML=FL.map(([k,l,t])=>k==='easel'?`<label>Setor<select id="f_sector"></select></label><label>Corredor<select id="f_corr"></select></label><label>${l}<select id="f_easel"></select></label>`:`<label>${l}<input id="f_${k}" type="${t||'text'}" step="any"></label>`).join('')+
  `<label>Situação<select id="f_status">${Object.keys(ST).map(s=>`<option value="${s}">${ST[s]}</option>`).join('')}</select></label><label>Foto principal<input type="file" id="f_ph" accept=".jpg,.jpeg,.png,.webp"></label><label>Observações<input id="f_obs"></label><label>Cálculo<span id="calc" style="padding:6px 0;color:var(--a)"></span></label>`;
 function calc(){const L=+$('#f_L').value,H=+$('#f_H').value,q=+$('#f_qty').value||0,a=Math.max(0,q-(+$('#f_res').value||0)-(+$('#f_sold').value||0));$('#calc').textContent=`${f2(L*H)} m² · disp. ${a} · ${f2(L*H*a)} m²`}
 $('#f').oninput=calc;
-function fill(s){editId=s?s.id:null;$('#ft').textContent=s?'Editar '+s.code:'Nova chapa';FL.forEach(([k])=>$('#f_'+k).value=s?s[k]??'':'');$('#f_status').value=s?s.status:'DISPONIVEL';$('#f_obs').value=s?.obs||'';$('#f_ph').value='';calc()}
+function fill(s){editId=s?s.id:null;$('#ft').textContent=s?'Editar '+s.code:'Nova chapa';if(s){$('#f_sector').value=s.sector;fillSel();$('#f_corr').value=s.corr;fillSel()}FL.forEach(([k])=>{if(k==='easel'&&!s)return;$('#f_'+k).value=s?s[k]??'':''});$('#f_status').value=s?s.status:'DISPONIVEL';$('#f_obs').value=s?.obs||'';$('#f_ph').value='';calc()}
 $('#nw').onclick=e=>{e.preventDefault();fill(null)};
-$('#sv').onclick=async e=>{e.preventDefault();const g=k=>$('#f_'+k).value,n=k=>+g(k)||0;if(!g('code')||!g('name')||!n('L')||!n('H'))return alert('Preencha código, material e dimensões.');
+$('#sv').onclick=async e=>{e.preventDefault();const g=k=>$('#f_'+k).value,n=k=>+g(k)||0;if(!g('code')||!g('name')||!n('L')||!n('H'))return alert('Preencha código, material e dimensões.');if(!EAS[g('easel')])return alert('Selecione setor, corredor e cavalete (cadastre o layout antes).');
  const old=slabs.find(x=>x.id===editId),ea=EAS[g('easel')];let photo=old?.photo||'';const fi=$('#f_ph').files[0];
  if(fi){try{photo=await upl(fi)}catch(x){return alert('Falha no upload da foto: '+(x.message||x))}}
  const s={id:editId||undefined,code:g('code'),name:g('name'),type:g('type'),color:g('color'),supplier:g('supplier'),lot:g('lot'),obs:g('obs'),L:n('L'),H:n('H'),esp:n('esp')||2,qty:n('qty'),res:n('res'),sold:n('sold'),easel:g('easel'),pos:n('pos'),sector:ea[2],corr:ea[3],status:g('status'),photo,demo:old?.demo||false};
- s.avail=Math.max(0,s.qty-s.res-s.sold);await save(s,old?'Chapa alterada (dimensões/estoque/local/status)':'Cadastro de nova chapa');fill(null)};
+ s.avail=Math.max(0,s.qty-s.res-s.sold);{const us=slabs.filter(x=>x.easel===s.easel&&x.id!==editId),ud=us.reduce((t,x)=>t+(+x.L)+.15,0);if(us.some(x=>+x.pos===s.pos)&&!confirm('Já existe chapa nesta posição do cavalete. Continuar?'))return;if(ud+s.L+.15>ea[4]-.6&&!confirm(`O cavalete ${s.easel} tem ${f2(ea[4])} m e já usa ${f2(ud)} m. Esta chapa pode não caber e não aparecer no galpão. Continuar?`))return}await save(s,old?'Chapa alterada (dimensões/estoque/local/status)':'Cadastro de nova chapa');fill(null)};
 function drawTab(){const rows=[...slabs].sort((a,b)=>String(a[sortK]).localeCompare(String(b[sortK]),'pt',{numeric:true}));
  $('#tb').innerHTML='<tr>'+[['code','Código'],['name','Material'],['type','Tipo'],['L','Dim.'],['avail','Qtd'],['status','Situação'],['easel','Local']].map(([k,l])=>`<th data-s="${k}">${l}</th>`).join('')+'<th>m²</th><th></th></tr>'+
  rows.map(s=>`<tr><td>${esc(s.code)}${s.demo?' <small>(demo)</small>':''}</td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td>${f2(s.L)}×${f2(s.H)}</td><td>${s.avail}/${s.qty}</td><td><span class="tag ${s.status}">${ST[s.status]}</span></td><td>${s.sector}-${s.corr}-${s.easel}/${s.pos}</td><td>${f2(tot(s))}</td><td><button data-e="${s.id}">✎</button> <button data-d="${s.id}">🗑</button></td></tr>`).join('');
@@ -183,12 +211,63 @@ function drawTab(){const rows=[...slabs].sort((a,b)=>String(a[sortK]).localeComp
  $('#tb').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Excluir esta chapa?')&&del(b.dataset.d))}
 function drawLog(){$('#lg').innerHTML=logs.slice(0,30).map(l=>`<div><small>${new Date(l.t).toLocaleString('pt-BR')}</small> · <b>${esc(l.code)}</b> — ${esc(l.msg)}</div>`).join('')||'Sem movimentações.'}
 const SEED=[["CH-00101","Branco Itaúnas","Granito","Branco","Pedreira ES (a confirmar)",3.2,1.9,2,6,1,0,"A01",1,"D","Granito branco com pontos cinza e pretos"],["CH-00102","Preto São Gabriel","Granito","Preto","Pedreira ES (a confirmar)",3.1,1.9,2,8,2,1,"A01",2,"D","Preto uniforme, polido"],["CH-00103","Verde Ubatuba","Granito","Verde","Pedreira SP (a confirmar)",3,1.85,2,5,0,0,"A01",3,"D","Verde escuro com leves manchas"],["CH-00104","Branco Dallas","Granito","Branco","Pedreira ES (a confirmar)",3.15,1.9,2,4,2,0,"A02",1,"R","Fundo branco com grãos cinza e vinho"],["CH-00105","Cinza Andorinha","Granito","Cinza","Pedreira RJ/MG (a confirmar)",3.1,1.85,2,7,0,2,"A02",2,"D","Cinza claro com grãos escuros"],["CH-00106","Amarelo Ornamental","Granito","Amarelo","Pedreira ES (a confirmar)",3,1.8,2,4,0,0,"A02",3,"D","Tons amarelo e dourado"],["CH-00107","Preto Absoluto","Granito","Preto","Pedreira BR (a confirmar)",3,1.8,3,3,0,0,"A03",1,"D","Preto intenso, 3 cm"],["CH-00108","Marrom Absoluto","Granito","Marrom","Pedreira BR (a confirmar)",3,1.9,2,3,0,3,"A03",2,"V","Marrom escuro uniforme"],["CH-00109","Taj Mahal","Quartzito","Bege/Creme","Importado (a confirmar)",3.2,1.9,2,4,1,0,"A03",3,"D","Veios suaves em tons creme"],["CH-00110","Azul Macaúbas","Quartzito","Azul","Pedreira BA (a confirmar)",3.1,1.9,2,2,0,0,"A04",1,"D","Veios azulados e brancos"],["CH-00111","Verde Alpi","Quartzito","Verde","Importado (a confirmar)",3,1.8,2,2,0,0,"A04",2,"B","Verde com veios claros"],["CH-00112","Carrara Branco","Mármore","Branco","Importado – Itália (a confirmar)",2.8,1.6,2,6,1,1,"B01",1,"D","Fundo branco, veios cinza suaves"],["CH-00113","Calacatta Gold","Mármore","Branco/Dourado","Importado – Itália (a confirmar)",2.9,1.65,2,3,1,0,"B01",2,"R","Veios largos dourados e cinza"],["CH-00114","Nero Marquina","Mármore","Preto","Importado – Espanha (a confirmar)",2.8,1.6,2,4,0,0,"B01",3,"D","Preto com veios brancos finos"],["CH-00115","Bege Bahia","Mármore","Bege","Pedreira BA (a confirmar)",2.8,1.7,2,7,0,2,"B02",1,"D","Bege uniforme com veios claros"],["CH-00116","Travertino Romano","Mármore","Bege/Creme","Importado – Itália (a confirmar)",2.8,1.7,2,5,0,0,"B02",2,"D","Poros e veios horizontais"],["CH-00117","Crema Marfil","Mármore","Creme","Importado – Espanha (a confirmar)",2.8,1.6,2,5,2,0,"B02",3,"D","Creme com pequenos veios"],["CH-00118","Quartzo Branco Absoluto","Quartzo","Branco","Fabricante de quartzo (a confirmar)",3.2,1.6,2,8,2,1,"B03",1,"D","Branco uniforme industrializado"],["CH-00119","Quartzo Cinza Concreto","Quartzo","Cinza","Fabricante de quartzo (a confirmar)",3.2,1.6,3,5,0,0,"B03",2,"D","Cinza concreto, 3 cm"],["CH-00120","Quartzo Calacatta Veios","Quartzo","Branco/Cinza","Fabricante de quartzo (a confirmar)",3.2,1.6,2,4,1,0,"B04",1,"D","Imitação de Calacatta"]];
-$('#demo').onclick=async e=>{e.preventDefault();if(!confirm('Adicionar 20 chapas de exemplo?'))return;
- for(const r of SEED){const ea=EAS[r[11]];await save({code:r[0],name:r[1],type:r[2],color:r[3],supplier:r[4],lot:'LT-'+r[0].slice(-4),obs:r[14],L:r[5],H:r[6],esp:r[7],qty:r[8],res:r[9],sold:r[10],avail:Math.max(0,r[8]-r[9]-r[10]),easel:r[11],pos:r[12],sector:ea[2],corr:ea[3],status:{D:'DISPONIVEL',R:'RESERVADA',V:'VENDIDA',B:'BLOQUEADA'}[r[13]],photo:'',demo:true},'Cadastro inicial',true)}await reload()};
+$('#demo').onclick=async e=>{e.preventDefault();if(!confirm('Adicionar 20 chapas de exemplo?'))return;if(!await ensureLay())return;
+ for(const r of SEED){const ea=EAS[r[11]];if(!ea)continue;await save({code:r[0],name:r[1],type:r[2],color:r[3],supplier:r[4],lot:'LT-'+r[0].slice(-4),obs:r[14],L:r[5],H:r[6],esp:r[7],qty:r[8],res:r[9],sold:r[10],avail:Math.max(0,r[8]-r[9]-r[10]),easel:r[11],pos:r[12],sector:ea[2],corr:ea[3],status:{D:'DISPONIVEL',R:'RESERVADA',V:'VENDIDA',B:'BLOQUEADA'}[r[13]],photo:'',demo:true},'Cadastro inicial',true)}await reload()};
 $('#clr').onclick=async e=>{e.preventDefault();if(confirm('Excluir as chapas de exemplo?'))for(const s of slabs.filter(x=>x.demo))await del(s.id)};
+
+function mats(){const m={};slabs.forEach(s=>{(m[s.name]=m[s.name]||{name:s.name,l:[]}).l.push(s)});return Object.values(m)}
+function drawCat(){const q=$('#cq').value;$('#cg').innerHTML=mats().filter(m=>match(m.l[0],q)).map(m=>{const f=m.l.find(x=>x.photo)||m.l[0],av=m.l.reduce((a,x)=>a+x.avail,0),mt=m.l.reduce((a,x)=>a+(x.status==='VENDIDA'||x.status==='BLOQUEADA'?0:tot(x)),0);
+ return`<div class="card" data-m="${esc(m.name)}" style="cursor:pointer"><img src="${pic(f)}"><b>${esc(m.name)}</b><br><small>${esc(f.type)} · ${esc(f.color)}<br>${m.l.length} chapa(s) · ${av} pç disp. · ${f2(mt)} m²</small></div>`}).join('')||'Nenhum material.';
+ $('#cg').querySelectorAll('[data-m]').forEach(c=>c.onclick=()=>openMat(c.dataset.m))}
+function openMat(n){const m=mats().find(x=>x.name===n);if(!m)return;const o=$('#cm'),b=o.firstElementChild;o.style.display='flex';
+ b.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${esc(n)} · ${m.l.length} chapa(s)</h3><button id="cmx">✕</button></div>`+m.l.map(s=>mini(s,`<small>Setor ${esc(s.sector)} · Corr. ${esc(s.corr)} · ${esc(s.easel)} / pos. ${esc(s.pos)}</small><br><button data-loc="${s.id}">Ver no galpão</button>`)).join('');
+ $('#cmx').onclick=()=>o.style.display='none';b.querySelectorAll('[data-loc]').forEach(x=>x.onclick=()=>{o.style.display='none';locate(x.dataset.loc)})}
+$('#cm').onclick=e=>{if(e.target.id==='cm')e.target.style.display='none'};$('#cq').oninput=drawCat;
+
+// ---------- layout do galpão ----------
+const secs=()=>LAY().filter(i=>i.kind==='sector').map(i=>i.name),cors=x=>LAY().filter(i=>i.kind==='corridor'&&i.sector===x).map(i=>i.name),eass=(x,c)=>Object.entries(EAS).filter(([k,v])=>(!x||v[2]===x)&&(!c||v[3]===c)).map(q=>q[0]);
+const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join(''),canEdit=()=>!sb||!!user;
+const lid=i=>i.kind==='sector'?'sec-'+i.name:i.kind==='corridor'?'cor-'+i.sector+'-'+i.name:'eas-'+i.code;
+function lsaveL(){try{localStorage.setItem('marm_layout',JSON.stringify(lay))}catch(e){}}
+async function putL(it){const id=lid(it),d={...it};delete d.id;
+ if(sb){if(!user){alert('Entre como administrador.');return false}const e=(await sb.from('layout').upsert({id,data:d})).error;if(e){alert('Erro no layout: '+e.message+'\nRode o SQL de atualização (tabela layout) no Supabase.');return false}}
+ const i=lay.findIndex(x=>lid(x)===id),o={id,...d};i<0?lay.push(o):lay[i]=o;lsaveL();return true}
+async function delL(it){const id=lid(it);if(sb){if(!user)return alert('Entre como administrador.');const e=(await sb.from('layout').delete().eq('id',id)).error;if(e)return alert(e.message)}lay=lay.filter(x=>lid(x)!==id);lsaveL()}
+async function ensureLay(){if(lay.length)return true;for(const it of DEF)if(!await putL(it))return false;return true}
+function afterLay(){rebuildEAS();buildEasels();dirty=true;drawLayout();drawDash()}
+function fillSel(){const v=i=>$(i).value;
+ $('#lc_s').innerHTML=opt(secs(),v('#lc_s'));$('#le_s').innerHTML=opt(secs(),v('#le_s'));$('#le_r').innerHTML=opt(cors(v('#le_s')),v('#le_r'));
+ $('#f_sector').innerHTML=opt(secs(),v('#f_sector'));$('#f_corr').innerHTML=opt(cors(v('#f_sector')),v('#f_corr'));$('#f_easel').innerHTML=opt(eass(v('#f_sector'),v('#f_corr')),v('#f_easel'))}
+function freeSpot(len){for(let z=-24;z<=24;z+=6)for(const x of[-9,9,0])if(!Object.values(EAS).some(v=>Math.abs(v[0]-x)<(v[4]+len)/2&&Math.abs(v[1]-z)<2.5))return[x,z];return[0,0]}
+function fillE(k){const v=k&&EAS[k];$('#le_c').value=v?k:'';if(v){$('#le_s').value=v[2];fillSel();$('#le_r').value=v[3]}$('#le_l').value=v?v[4]:15;$('#le_x').value=v?v[0]:0;$('#le_z').value=v?v[1]:0}
+function drawMap(){let h='<svg id="lsvg" viewBox="-30 -28 60 56" width="480" style="background:#2a2f36;border-radius:8px;max-width:100%;touch-action:none"><rect x="-30" y="-28" width="60" height="56" fill="none" stroke="#666" stroke-width=".3"/>';
+ for(const[k,[x,z,,,len]]of Object.entries(EAS))h+=`<g data-k="${esc(k)}" style="cursor:move"><rect x="${x-len/2}" y="${z-.9}" width="${len}" height="1.8" fill="#e0a526" opacity=".9"/><text x="${x}" y="${z+.5}" font-size="1.5" text-anchor="middle" fill="#111" pointer-events="none">${esc(k)}</text></g>`;
+ $('#lmap').innerHTML=h+'</svg>'}
+let dg=null,dp=null;
+$('#lmap').addEventListener('pointerdown',e=>{const g=e.target.closest('[data-k]');if(!g)return;dg=g.dataset.k;dp=null;fillE(dg);if(canEdit())g.setPointerCapture?.(e.pointerId);else dg=null});
+$('#lmap').addEventListener('pointermove',e=>{if(!dg)return;const sv=$('#lsvg'),p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse()),len=EAS[dg][4];
+ const x=Math.max(-29+len/2,Math.min(29-len/2,Math.round(q.x*2)/2)),z=Math.max(-26,Math.min(26,Math.round(q.y*2)/2));dp=[x,z];const g=$('#lmap [data-k="'+CSS.escape(dg)+'"]');g.querySelector('rect').setAttribute('x',x-len/2);g.querySelector('rect').setAttribute('y',z-.9);const t=g.querySelector('text');t.setAttribute('x',x);t.setAttribute('y',z+.5)});
+addEventListener('pointerup',async()=>{if(!dg)return;const k=dg,q=dp;dg=null;dp=null;if(!q)return;if(!await ensureLay())return afterLay();const it=LAY().find(i=>i.kind==='easel'&&i.code===k);await putL({...it,x:q[0],z:q[1]});afterLay();fillE(k)});
+function drawLayout(){fillSel();drawMap();
+ $('#llist').innerHTML=secs().map(x=>`<div><b>Setor ${esc(x)}</b> <button data-ds="${esc(x)}">🗑</button>`+cors(x).map(c=>`<div style="margin-left:14px">Corredor ${esc(c)} <button data-dc="${esc(x)}|${esc(c)}">🗑</button>`+eass(x,c).map(k=>{const v=EAS[k],u=slabs.filter(q=>q.easel===k).reduce((t,q)=>t+(+q.L)+.15,0);return`<div style="margin-left:14px">${esc(k)} · ${f2(v[4])} m · usado ${f2(u)} m · (${v[0]}; ${v[1]}) <button data-ee="${esc(k)}">✎</button> <button data-de="${esc(k)}">🗑</button></div>`}).join('')+'</div>').join('')+'</div>').join('')||'Nenhum setor cadastrado.'}
+$('#llist').onclick=async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.ee)return fillE(d.ee);
+ if(d.de){if(slabs.some(x=>x.easel===d.de))return alert('Há chapas neste cavalete. Mude a localização delas antes.');if(confirm('Excluir o cavalete '+d.de+'?')&&await ensureLay())await delL({kind:'easel',code:d.de})}
+ else if(d.dc){const[x,c]=d.dc.split('|');if(Object.values(EAS).some(v=>v[2]===x&&v[3]===c))return alert('Há cavaletes neste corredor.');if(confirm('Excluir o corredor '+c+'?')&&await ensureLay())await delL({kind:'corridor',sector:x,name:c})}
+ else if(d.ds){if(LAY().some(i=>i.kind!=='sector'&&i.sector===d.ds))return alert('Remova antes os corredores e cavaletes deste setor.');if(confirm('Excluir o setor '+d.ds+'?')&&await ensureLay())await delL({kind:'sector',name:d.ds})}
+ afterLay()};
+$('#ls_b').onclick=async()=>{const n=$('#ls_n').value.trim().toUpperCase();if(!n)return;if(secs().includes(n))return alert('Esse setor já existe.');if(!await ensureLay())return;if(await putL({kind:'sector',name:n}))$('#ls_n').value='';afterLay()};
+$('#lc_b').onclick=async()=>{const x=$('#lc_s').value,n=$('#lc_n').value.trim();if(!x||!n)return alert('Escolha o setor e digite o nome do corredor.');if(cors(x).includes(n))return alert('Esse corredor já existe no setor.');if(!await ensureLay())return;if(await putL({kind:'corridor',sector:x,name:n}))$('#lc_n').value='';afterLay()};
+$('#le_n').onclick=e=>{e.preventDefault();fillE(null)};$('#le_s').onchange=fillSel;$('#f_sector').onchange=$('#f_corr').onchange=fillSel;
+$('#le_b').onclick=async e=>{e.preventDefault();const code=$('#le_c').value.trim().toUpperCase(),sector=$('#le_s').value,corr=$('#le_r').value,len=+$('#le_l').value;let x=+$('#le_x').value,z=+$('#le_z').value;
+ if(!code||!sector||!corr||!(len>=2&&len<=40))return alert('Preencha código, setor, corredor e comprimento (2 a 40 m). Cadastre antes o setor e o corredor, se ainda não existirem.');
+ if(!EAS[code]&&!x&&!z)[x,z]=freeSpot(len);
+ if(Math.abs(x)+len/2>29||Math.abs(z)>26)return alert('Posição fora do galpão (X até ±29 m incluindo o comprimento, Z até ±26 m).');
+ if(Object.entries(EAS).some(([k,v])=>k!==code&&Math.abs(v[0]-x)<(v[4]+len)/2&&Math.abs(v[1]-z)<2.2)&&!confirm('Este cavalete fica encostado em outro. Continuar?'))return;
+ if(!await ensureLay())return;if(await putL({kind:'easel',code,sector,corr,len,x,z})){afterLay();fillE(code)}};
 // ---------- navegação de telas ----------
 function go(v){if(!v)return;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(document.pointerLockElement)document.exitPointerLock()}
 document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
-function refresh(){dirty=true;drawGal();drawDash();drawTab();if(sel&&$('#card').style.display==='block')show(sel);if($('#q').value)search()}
+function refresh(){dirty=true;drawLayout();drawCat();drawGal();drawDash();drawTab();if(sel&&$('#card').style.display==='block')show(sel);if($('#q').value)search()}
 fill(null);drawLog();refresh();initDB();
 </script></body></html>
