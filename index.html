@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Marmoraria Virtual 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#14161a;--p:#1f2329;--t:#eceef1;--m:#9aa3ad;--a:#e0a526;--b:#343a42;color-scheme:dark}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#14161a}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--t);font:14px system-ui,sans-serif;padding-top:env(safe-area-inset-top,0px);display:flex;flex-direction:column}
+nav{display:flex;gap:6px;padding:8px;background:var(--p);border-bottom:1px solid var(--b);align-items:center;flex-wrap:wrap}
+nav b{color:var(--a);margin-right:8px}
+button,input,select,textarea{font:inherit;color:var(--t);background:#2a2f36;border:1px solid var(--b);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button.on,button.pri{background:var(--a);color:#111;border-color:var(--a)}
+main{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0;display:none;overflow:auto;padding:14px}.view.on{display:block}
+#v3{padding:0;overflow:hidden}#cv{width:100%;height:100%;display:block}
+#hud{position:absolute;left:10px;top:10px;display:flex;gap:6px;z-index:5;flex-wrap:wrap}
+#hint{position:absolute;left:10px;bottom:10px;background:#000a;padding:6px 10px;border-radius:6px;font-size:12px;color:var(--m)}
+#cross{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border:2px solid #fff9;border-radius:50%;pointer-events:none}
+#res{position:absolute;left:10px;top:50px;width:320px;max-height:60%;overflow:auto;z-index:6;display:none}
+.card{background:var(--p);border:1px solid var(--b);border-radius:10px;padding:10px;margin-bottom:8px}
+.card img,.ph{width:100%;height:120px;object-fit:cover;border-radius:6px;background:#333}
+#card{position:absolute;right:10px;top:10px;width:300px;max-height:calc(100% - 20px);overflow:auto;z-index:6;display:none}
+#card h3{margin:6px 0}#card h4{margin:8px 0 2px;color:var(--a);font-size:11px;letter-spacing:.08em}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;color:#111;font-weight:600}
+.DISPONIVEL{background:#3fb950}.RESERVADA{background:#e3b341}.VENDIDA{background:#f85149}.BLOQUEADA{background:#8b949e}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.kpi b{display:block;font-size:22px;color:var(--a)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px;border-bottom:1px solid var(--b);text-align:left}th{cursor:pointer;color:var(--m)}
+form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}form label{font-size:11px;color:var(--m);display:flex;flex-direction:column;gap:2px}
+.bar{height:10px;border-radius:5px;background:var(--a);margin:2px 0}
+#big{position:fixed;inset:0;background:#000d;display:none;z-index:20;align-items:center;justify-content:center}#big img{max-width:92%;max-height:92%}
+#joy{position:absolute;left:10px;bottom:46px;display:none;grid-template-columns:repeat(3,44px);gap:4px;z-index:5}
+@media(pointer:coarse){#joy{display:grid}}
+</style></head><body>
+<nav><b>⬛ Marmoraria 3D</b><button data-v="v3" class="on">Galpão 3D</button><button data-v="vg">Galeria</button><button data-v="va">Admin</button><span id="st" style="margin-left:auto;color:var(--m)"></span><button id="lgn" style="display:none"></button></nav>
+<main>
+<section id="v3" class="view on"><canvas id="cv"></canvas><div id="cross"></div>
+<div id="hud"><input id="q" placeholder="Buscar material, código, cor, fornecedor…" style="width:260px"><button id="bq">Buscar</button></div>
+<div id="res"></div><div id="card" class="card"></div>
+<div id="hint">Clique no galpão para entrar · WASD mover · Shift correr · Mouse olhar · Esc liberar · Clique: selecionar chapa</div>
+<div id="joy"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div></section>
+<section id="vg" class="view"><div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><input id="gq" placeholder="Pesquisar"><select id="gt"><option value="">Tipo</option></select><select id="gs"><option value="">Situação</option><option>DISPONIVEL</option><option>RESERVADA</option><option>VENDIDA</option><option>BLOQUEADA</option></select></div><div id="gg" class="grid"></div></section>
+<section id="va" class="view"><div class="kpis" id="kp"></div><div class="card" id="ch"></div>
+<div class="card"><h3 id="ft">Nova chapa</h3><form id="f"></form><p><button class="pri" id="sv">Salvar</button> <button id="nw">Limpar</button> <button id="demo">Carregar chapas de exemplo</button> <button id="clr">Excluir exemplos</button></p></div>
+<div class="card" style="overflow:auto"><table id="tb"></table></div><div class="card"><h3>Histórico</h3><div id="lg"></div></div></section>
+</main><div id="lm" style="display:none;position:fixed;inset:0;background:#000b;z-index:30;align-items:center;justify-content:center"><div class="card" style="display:flex;flex-direction:column;gap:8px;width:300px;max-width:90%"><b>Login do administrador</b><input id="le" type="email" placeholder="E-mail" autocomplete="username"><input id="lp" type="password" placeholder="Senha" autocomplete="current-password"><div id="lerr" style="color:#f85149;font-size:12px;min-height:14px"></div><button class="pri" id="ld">Entrar</button><button id="lc">Cancelar</button></div></div>
+<div id="big"><img id="bi"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),ST={DISPONIVEL:'Disponível',RESERVADA:'Reservada',VENDIDA:'Vendida',BLOQUEADA:'Bloqueada'};
+// Cavaletes (layout do galpão): código → posição, setor, corredor
+const EAS={A01:[-9,-18,'A','01'],A02:[9,-18,'A','01'],A03:[-9,-6,'A','02'],A04:[9,-6,'A','02'],B01:[-9,6,'B','01'],B02:[9,6,'B','01'],B03:[-9,18,'B','02'],B04:[9,18,'B','02']};
+let slabs=[],logs=[],db=null,assets=null,sel=null,editId=null,sortK='code',mem=0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f2=n=>(+n||0).toFixed(2).replace('.',','),area=s=>s.L*s.H,tot=s=>area(s)*s.avail;
+const url=s=>s.photo||'';
+// ---------- persistência (Supabase ou modo local) ----------
+const CFG=window.CFG||{};let sb=null,user=null;const LS=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
+function lsave(){try{localStorage.setItem('marm_slabs',JSON.stringify(slabs.map(({_m,...x})=>x)));localStorage.setItem('marm_log',JSON.stringify(logs))}catch(e){alert('Armazenamento local cheio (fotos grandes). Configure o Supabase.')}}
+async function load(){const[a,b]=await Promise.all([sb.from('slabs').select('id,data'),sb.from('log').select('data').order('t',{ascending:false}).limit(30)]);
+ if(a.error){$('#st').textContent='Erro: '+a.error.message;return}slabs=a.data.map(r=>({id:r.id,...r.data}));logs=(b.data||[]).map(r=>r.data);refresh();drawLog()}
+const reload=()=>sb?load():(refresh(),drawLog());
+function authUI(){$('#lgn').style.display='';$('#lgn').textContent=user?'Sair ('+user.email+')':'Entrar (admin)';$('#st').textContent=user?'Admin conectado':'Somente consulta'}
+$('#lgn').onclick=async()=>{if(user){await sb.auth.signOut();return}$('#lerr').textContent=sb?'':'Supabase não configurado: preencha o config.js.';$('#lm').style.display='flex';$('#le').focus()};
+$('#lc').onclick=()=>$('#lm').style.display='none';
+async function doLogin(){if(!sb)return;$('#lerr').textContent='Entrando…';const{error}=await sb.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(error){$('#lerr').textContent='Falha no login: '+error.message;return}$('#lp').value='';$('#lm').style.display='none'}
+$('#ld').onclick=doLogin;$('#lp').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')doLogin()};$('#le').onkeydown=e=>e.stopPropagation();
+async function initDB(){
+ if(CFG.url&&CFG.key&&window.supabase){sb=supabase.createClient(CFG.url,CFG.key);const{data}=await sb.auth.getSession();user=data.session?.user||null;
+  sb.auth.onAuthStateChange((_e,x)=>{user=x?.user||null;authUI()});authUI();await load();sb.channel('rt').on('postgres_changes',{event:'*',schema:'public'},load).subscribe();return}
+ $('#lgn').style.display='';slabs=LS('marm_slabs');logs=LS('marm_log');$('#st').textContent='Modo local (Supabase não configurado)';refresh();drawLog()}
+async function save(s,msg,q){const id=s.id||('s'+Date.now()+Math.random().toString(36).slice(2,5));const d={...s};delete d.id;delete d._m;
+ if(sb){if(!user)return alert('Entre como administrador para gravar.');const e=(await sb.from('slabs').upsert({id,data:d})).error;if(e)return alert(e.message);
+  const t=Date.now();await sb.from('log').insert({t,data:{t,code:s.code,msg}});if(!q)await load()}
+ else{const i=slabs.findIndex(x=>x.id===id),o={id,...d};i<0?slabs.push(o):slabs[i]=o;logs.unshift({t:Date.now(),code:s.code,msg});lsave();refresh();drawLog()}}
+async function del(id){const s=slabs.find(x=>x.id==id);
+ if(sb){if(!user)return alert('Entre como administrador.');await sb.from('slabs').delete().eq('id',id);const t=Date.now();await sb.from('log').insert({t,data:{t,code:s.code,msg:'Chapa excluída'}});await load()}
+ else{slabs=slabs.filter(x=>x.id!=id);lsave();refresh()}}
+async function upl(f){if(!sb)return new Promise((r,j)=>{const im=new Image;im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.85))};im.onerror=j;im.src=URL.createObjectURL(f)});
+ const p='slabs/'+Date.now()+'-'+f.name.replace(/[^\w.]/g,'_'),e=(await sb.storage.from('fotos').upload(p,f)).error;if(e)throw e;return sb.storage.from('fotos').getPublicUrl(p).data.publicUrl}
+// ---------- cena 3D ----------
+const R=new THREE.WebGLRenderer({canvas:$('#cv'),antialias:true}),S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.1,120);
+S.background=new THREE.Color(0x20242a);S.fog=new THREE.Fog(0x20242a,25,70);C.position.set(0,1.7,0);C.rotation.order='YXZ';
+S.add(new THREE.HemisphereLight(0xffffff,0x444444,.8));
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,56),new THREE.MeshStandardMaterial({color:0x6b6e72,roughness:.95}));fl.rotation.x=-Math.PI/2;S.add(fl);
+const wm=new THREE.MeshStandardMaterial({color:0x9a9ea3,roughness:.9}),W=[[60,8,.5,0,4,-28],[60,8,.5,0,4,28],[.5,8,56,-30,4,0],[.5,8,56,30,4,0]];
+W.forEach(w=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w[0],w[1],w[2]),wm);m.position.set(w[3],w[4],w[5]);S.add(m)});
+for(let x=-24;x<=24;x+=12){const b=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,56),new THREE.MeshStandardMaterial({color:0x2d4a6b}));b.position.set(x,7.8,0);S.add(b);
+ for(let z=-20;z<=20;z+=20){const l=new THREE.PointLight(0xfff2dd,.5,28);l.position.set(x,7,z);S.add(l)}}
+function label(t,w=3){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='#e0a526';g.fillRect(0,0,256,64);g.fillStyle='#111';g.font='bold 34px sans-serif';g.textAlign='center';g.fillText(t,128,44);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:2}));return m}
+const eg=new THREE.Group(),sg=new THREE.Group(),obs=[];S.add(eg,sg);
+const fm=new THREE.MeshStandardMaterial({color:0x3a3f46,metalness:.6,roughness:.5});
+for(const[k,[x,z,sc,co]]of Object.entries(EAS)){const b=new THREE.Mesh(new THREE.BoxGeometry(15,.25,1.6),fm);b.position.set(x,.12,z);eg.add(b);
+ for(let i=-7;i<=7;i+=3.5){const p=new THREE.Mesh(new THREE.BoxGeometry(.2,2.2,1.6),fm);p.position.set(x+i,1.1,z);eg.add(p)}
+ const l=label(`${k} · Corr ${co}`);l.position.set(x,3.4,z);eg.add(l);obs.push([x-7.8,x+7.8,z-1.1,z+1.1])}
+const l1=label('SETOR A',6);l1.position.set(0,5,-27.6);S.add(l1);const l2=label('SETOR B',6);l2.position.set(0,5,27.6);l2.rotation.y=Math.PI;S.add(l2);
+const TL=new THREE.TextureLoader().setCrossOrigin('anonymous'),tc={};
+function proc(s){let h=0;for(const c of(s.name||'x'))h=(h*31+c.charCodeAt(0))>>>0;const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const hue=h%360,sat=s.type==='Granito'?10+h%30:10;g.fillStyle=`hsl(${hue},${sat}%,${55+h%25}%)`;g.fillRect(0,0,256,256);
+ for(let i=0;i<14;i++){g.strokeStyle=`hsla(${hue},${sat+20}%,${20+h%30}%,.35)`;g.lineWidth=1+i%3;g.beginPath();let x=Math.random()*256,y=0;g.moveTo(x,y);for(let j=0;j<8;j++){x+=Math.random()*60-30;y+=32;g.lineTo(x,y)}g.stroke()}
+ return new THREE.CanvasTexture(c)}
+function tex(s){const k=s.photo||'p'+s.name;if(!tc[k])tc[k]=s.photo?TL.load(url(s),t=>{t.anisotropy=4},0,()=>{}):proc(s);return tc[k]}
+const pick=[];let hl=null;
+function build(){while(sg.children.length)sg.remove(sg.children[0]);pick.length=0;
+ const by={};slabs.forEach(s=>{if(EAS[s.easel])(by[s.easel]=by[s.easel]||[]).push(s)});
+ for(const k in by){const[x,z]=EAS[k];let cx=x-7;by[k].sort((a,b)=>a.pos-b.pos).forEach(s=>{
+  const w=+s.L||3,h=+s.H||1.9,t=Math.max(.02,(+s.esp||2)/100);cx+=w/2+.15;if(cx+w/2>x+7.6)return;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),[0,1,2,3,4,5].map(i=>i>3?new THREE.MeshStandardMaterial({map:tex(s),roughness:.25,metalness:.1,color:s.status==='VENDIDA'?0x886666:0xffffff}):new THREE.MeshStandardMaterial({color:0xaaaaaa})));
+  m.position.set(cx,h/2+.25,z);m.rotation.x=.06;m.userData.s=s;sg.add(m);pick.push(m);s._m=m;cx+=w/2});}
+ if(sel)hilite(sel)}
+function hilite(id){sel=id;if(hl){S.remove(hl);hl=null}const s=slabs.find(x=>x.id===id);if(!s||!s._m)return;
+ hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s.L*1.02,s.H*1.02,.1)),new THREE.LineBasicMaterial({color:0xe0a526}));hl.position.copy(s._m.position);hl.rotation.copy(s._m.rotation);S.add(hl)}
+// ---------- navegação ----------
+const K={},ray=new THREE.Raycaster();let yaw=0,pit=0,locked=false;
+addEventListener('keydown',e=>K[e.key.toLowerCase()]=1);addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);
+$('#cv').addEventListener('click',e=>{if(!locked&&matchMedia('(pointer:fine)').matches){$('#cv').requestPointerLock();return}
+ const p=locked?new THREE.Vector2(0,0):new THREE.Vector2(e.offsetX/e.target.clientWidth*2-1,-(e.offsetY/e.target.clientHeight)*2+1);ray.setFromCamera(p,C);const h=ray.intersectObjects(pick)[0];if(h)show(h.object.userData.s.id)});
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===$('#cv'));
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pit=Math.max(-1.2,Math.min(1.2,pit-e.movementY*.0022))});
+let tx=null;$('#cv').addEventListener('touchstart',e=>tx=e.touches[0]);$('#cv').addEventListener('touchmove',e=>{const t=e.touches[0];if(tx){yaw-=(t.clientX-tx.clientX)*.005;pit=Math.max(-1.2,Math.min(1.2,pit-(t.clientY-tx.clientY)*.005))}tx=t});
+document.querySelectorAll('#joy button').forEach(b=>{const k=b.dataset.k;['touchstart','mousedown'].forEach(ev=>b.addEventListener(ev,e=>{e.preventDefault();K[k]=1}));['touchend','mouseup','mouseleave'].forEach(ev=>b.addEventListener(ev,()=>K[k]=0))});
+function free(x,z){if(Math.abs(x)>29||Math.abs(z)>27)return false;return!obs.some(o=>x>o[0]-.4&&x<o[1]+.4&&z>o[2]-.4&&z<o[3]+.4)}
+let T=performance.now(),dirty=false;
+function loop(n){requestAnimationFrame(loop);const d=Math.min(.05,(n-T)/1e3);T=n;if(!$('#v3').classList.contains('on'))return;
+ if(dirty){dirty=false;build()}
+ const sp=(K.shift?7:3.2)*d,fx=(K.w?1:0)-(K.s?1:0),sx=(K.d?1:0)-(K.a?1:0);
+ const dx=(-Math.sin(yaw)*fx+Math.cos(yaw)*sx)*sp,dz=(-Math.cos(yaw)*fx-Math.sin(yaw)*sx)*sp;
+ if(free(C.position.x+dx,C.position.z))C.position.x+=dx;if(free(C.position.x,C.position.z+dz))C.position.z+=dz;
+ C.rotation.set(pit,yaw,0);const w=$('#cv').clientWidth,h=$('#cv').clientHeight;if(R.domElement.width!=w*devicePixelRatio){R.setPixelRatio(devicePixelRatio);R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+ R.render(S,C)}
+requestAnimationFrame(loop);
+// ---------- card e busca ----------
+function show(id){const s=slabs.find(x=>x.id===id);if(!s)return;hilite(id);const c=$('#card');c.style.display='block';
+ c.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="tag ${s.status}">${ST[s.status]}</span><button id="cx">✕</button></div><h3>${esc(s.name)}</h3>
+ ${s.photo?`<img src="${url(s)}" id="ci" style="cursor:zoom-in">`:'<div class=ph></div>'}<div style="font-size:12px;color:var(--m)">Clique na foto para ampliar</div>
+ <h4>IDENTIFICAÇÃO</h4>Código: ${esc(s.code)}<br>Tipo: ${esc(s.type)} · Cor: ${esc(s.color)}<br>Lote: ${esc(s.lot)}
+ <h4>DIMENSÕES</h4>${f2(s.L)} × ${f2(s.H)} m · ${esp(s)} cm<br>Área individual: <b>${f2(area(s))} m²</b>
+ <h4>ESTOQUE</h4>Disponíveis: ${s.avail} · Reservadas: ${s.res} · Vendidas: ${s.sold}<br>Metragem disponível: <b>${f2(tot(s))} m²</b>
+ <h4>LOCALIZAÇÃO</h4>Setor ${esc(s.sector)} · Corredor ${esc(s.corr)} · Cavalete ${esc(s.easel)} · Posição ${esc(s.pos)}
+ <h4>FORNECEDOR</h4>${esc(s.supplier)}${s.demo?'<p><i>Dado demonstrativo</i></p>':''}`;
+ $('#cx').onclick=()=>{c.style.display='none';sel=null;if(hl){S.remove(hl);hl=null}};const ci=$('#ci');if(ci)ci.onclick=()=>{$('#bi').src=ci.src;$('#big').style.display='flex'}}
+const esp=s=>f2(s.esp).replace(',00','');
+$('#big').onclick=()=>$('#big').style.display='none';
+const match=(s,q)=>!q||[s.name,s.code,s.type,s.color,s.supplier].join(' ').toLowerCase().includes(q.toLowerCase());
+function mini(s,extra=''){return`<div class="card">${s.photo?`<img src="${url(s)}">`:'<div class=ph></div>'}<b>${esc(s.name)}</b> <span class="tag ${s.status}">${ST[s.status]}</span><br><small>${esc(s.code)} · ${f2(s.L)}×${f2(s.H)} m<br>${s.avail} pç · ${f2(tot(s))} m²</small><br>${extra}</div>`}
+function search(){const q=$('#q').value,r=$('#res');if(!q){r.style.display='none';return}r.style.display='block';
+ const l=slabs.filter(s=>match(s,q));r.innerHTML=l.length?l.map(s=>mini(s,`<button class="pri" data-loc="${s.id}">LOCALIZAR NO GALPÃO</button>`)).join(''):'<div class=card>Nada encontrado</div>';
+ r.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>locate(b.dataset.loc))}
+function locate(id){const s=slabs.find(x=>x.id==id);if(!s||!s._m){alert('Chapa sem cavalete válido.');return}go('v3');const p=s._m.position;C.position.set(p.x,1.7,p.z+(p.z<0?4:-4));
+ yaw=p.z<0?0:Math.PI;pit=0;$('#res').style.display='none';show(id)}
+$('#bq').onclick=search;$('#q').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')search()};
+// ---------- galeria / dashboard / admin ----------
+function drawGal(){const t=$('#gt'),cur=t.value,ty=[...new Set(slabs.map(s=>s.type))].filter(Boolean);t.innerHTML='<option value="">Tipo</option>'+ty.map(x=>`<option ${x==cur?'selected':''}>${esc(x)}</option>`).join('');
+ const q=$('#gq').value,st=$('#gs').value;$('#gg').innerHTML=slabs.filter(s=>match(s,q)&&(!cur||s.type===cur)&&(!st||s.status===st)).map(s=>mini(s,`<button data-loc="${s.id}">Ver no galpão</button>`)).join('')||'Nenhuma chapa cadastrada.';
+ $('#gg').querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>locate(b.dataset.loc))}
+['gq','gt','gs'].forEach(i=>$('#'+i).oninput=drawGal);
+function drawDash(){const sm=k=>slabs.reduce((a,s)=>a+(+s[k]||0),0),by=st=>slabs.filter(s=>s.status===st).reduce((a,s)=>a+(s.avail||0),0);
+ const k=[['Materiais',new Set(slabs.map(s=>s.name)).size],['Chapas',slabs.length],['Peças disponíveis',sm('avail')],['Metragem disp. m²',f2(slabs.reduce((a,s)=>a+(s.status==='VENDIDA'||s.status==='BLOQUEADA'?0:tot(s)),0))],['Reservadas',sm('res')],['Vendidas',sm('sold')],['Bloqueadas',slabs.filter(s=>s.status==='BLOQUEADA').length],['Cavaletes',Object.keys(EAS).length],['Setores',2]];
+ $('#kp').innerHTML=k.map(x=>`<div class="card kpi">${x[0]}<b>${x[1]}</b></div>`).join('');
+ const tp={};slabs.forEach(s=>tp[s.type]=(tp[s.type]||0)+(s.status==='VENDIDA'?0:tot(s)));const mx=Math.max(1,...Object.values(tp));
+ $('#ch').innerHTML='<b>m² disponíveis por tipo</b>'+Object.entries(tp).map(([t,v])=>`<div>${esc(t)} — ${f2(v)}<div class="bar" style="width:${v/mx*100}%"></div></div>`).join('')+'<b>Peças por situação</b>'+Object.keys(ST).map(st=>`<div>${ST[st]}: ${slabs.filter(s=>s.status===st).length} chapas</div>`).join('')}
+const FL=[['code','Código'],['name','Material'],['type','Tipo'],['color','Cor'],['supplier','Fornecedor'],['lot','Lote'],['L','Comprim. (m)','number'],['H','Altura (m)','number'],['esp','Espessura (cm)','number'],['qty','Peças','number'],['res','Reservadas','number'],['sold','Vendidas','number'],['easel','Cavalete'],['pos','Posição','number']];
+$('#f').innerHTML=FL.map(([k,l,t])=>k==='easel'?`<label>${l}<select id="f_${k}">${Object.keys(EAS).map(e=>`<option>${e}</option>`).join('')}</select></label>`:`<label>${l}<input id="f_${k}" type="${t||'text'}" step="any"></label>`).join('')+
+ `<label>Situação<select id="f_status">${Object.keys(ST).map(s=>`<option value="${s}">${ST[s]}</option>`).join('')}</select></label><label>Foto principal<input type="file" id="f_ph" accept=".jpg,.jpeg,.png,.webp"></label><label>Observações<input id="f_obs"></label><label>Cálculo<span id="calc" style="padding:6px 0;color:var(--a)"></span></label>`;
+function calc(){const L=+$('#f_L').value,H=+$('#f_H').value,q=+$('#f_qty').value||0,a=Math.max(0,q-(+$('#f_res').value||0)-(+$('#f_sold').value||0));$('#calc').textContent=`${f2(L*H)} m² · disp. ${a} · ${f2(L*H*a)} m²`}
+$('#f').oninput=calc;
+function fill(s){editId=s?s.id:null;$('#ft').textContent=s?'Editar '+s.code:'Nova chapa';FL.forEach(([k])=>$('#f_'+k).value=s?s[k]??'':'');$('#f_status').value=s?s.status:'DISPONIVEL';$('#f_obs').value=s?.obs||'';$('#f_ph').value='';calc()}
+$('#nw').onclick=e=>{e.preventDefault();fill(null)};
+$('#sv').onclick=async e=>{e.preventDefault();const g=k=>$('#f_'+k).value,n=k=>+g(k)||0;if(!g('code')||!g('name')||!n('L')||!n('H'))return alert('Preencha código, material e dimensões.');
+ const old=slabs.find(x=>x.id===editId),ea=EAS[g('easel')];let photo=old?.photo||'';const fi=$('#f_ph').files[0];
+ if(fi){try{photo=await upl(fi)}catch(x){return alert('Falha no upload da foto: '+(x.message||x))}}
+ const s={id:editId||undefined,code:g('code'),name:g('name'),type:g('type'),color:g('color'),supplier:g('supplier'),lot:g('lot'),obs:g('obs'),L:n('L'),H:n('H'),esp:n('esp')||2,qty:n('qty'),res:n('res'),sold:n('sold'),easel:g('easel'),pos:n('pos'),sector:ea[2],corr:ea[3],status:g('status'),photo,demo:old?.demo||false};
+ s.avail=Math.max(0,s.qty-s.res-s.sold);await save(s,old?'Chapa alterada (dimensões/estoque/local/status)':'Cadastro de nova chapa');fill(null)};
+function drawTab(){const rows=[...slabs].sort((a,b)=>String(a[sortK]).localeCompare(String(b[sortK]),'pt',{numeric:true}));
+ $('#tb').innerHTML='<tr>'+[['code','Código'],['name','Material'],['type','Tipo'],['L','Dim.'],['avail','Qtd'],['status','Situação'],['easel','Local']].map(([k,l])=>`<th data-s="${k}">${l}</th>`).join('')+'<th>m²</th><th></th></tr>'+
+ rows.map(s=>`<tr><td>${esc(s.code)}${s.demo?' <small>(demo)</small>':''}</td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td>${f2(s.L)}×${f2(s.H)}</td><td>${s.avail}/${s.qty}</td><td><span class="tag ${s.status}">${ST[s.status]}</span></td><td>${s.sector}-${s.corr}-${s.easel}/${s.pos}</td><td>${f2(tot(s))}</td><td><button data-e="${s.id}">✎</button> <button data-d="${s.id}">🗑</button></td></tr>`).join('');
+ $('#tb').querySelectorAll('[data-s]').forEach(h=>h.onclick=()=>{sortK=h.dataset.s;drawTab()});
+ $('#tb').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{fill(slabs.find(x=>x.id==b.dataset.e));scrollTo(0,0);$('#va').scrollTop=0});
+ $('#tb').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Excluir esta chapa?')&&del(b.dataset.d))}
+function drawLog(){$('#lg').innerHTML=logs.slice(0,30).map(l=>`<div><small>${new Date(l.t).toLocaleString('pt-BR')}</small> · <b>${esc(l.code)}</b> — ${esc(l.msg)}</div>`).join('')||'Sem movimentações.'}
+const SEED=[["CH-00101","Branco Itaúnas","Granito","Branco","Pedreira ES (a confirmar)",3.2,1.9,2,6,1,0,"A01",1,"D","Granito branco com pontos cinza e pretos"],["CH-00102","Preto São Gabriel","Granito","Preto","Pedreira ES (a confirmar)",3.1,1.9,2,8,2,1,"A01",2,"D","Preto uniforme, polido"],["CH-00103","Verde Ubatuba","Granito","Verde","Pedreira SP (a confirmar)",3,1.85,2,5,0,0,"A01",3,"D","Verde escuro com leves manchas"],["CH-00104","Branco Dallas","Granito","Branco","Pedreira ES (a confirmar)",3.15,1.9,2,4,2,0,"A02",1,"R","Fundo branco com grãos cinza e vinho"],["CH-00105","Cinza Andorinha","Granito","Cinza","Pedreira RJ/MG (a confirmar)",3.1,1.85,2,7,0,2,"A02",2,"D","Cinza claro com grãos escuros"],["CH-00106","Amarelo Ornamental","Granito","Amarelo","Pedreira ES (a confirmar)",3,1.8,2,4,0,0,"A02",3,"D","Tons amarelo e dourado"],["CH-00107","Preto Absoluto","Granito","Preto","Pedreira BR (a confirmar)",3,1.8,3,3,0,0,"A03",1,"D","Preto intenso, 3 cm"],["CH-00108","Marrom Absoluto","Granito","Marrom","Pedreira BR (a confirmar)",3,1.9,2,3,0,3,"A03",2,"V","Marrom escuro uniforme"],["CH-00109","Taj Mahal","Quartzito","Bege/Creme","Importado (a confirmar)",3.2,1.9,2,4,1,0,"A03",3,"D","Veios suaves em tons creme"],["CH-00110","Azul Macaúbas","Quartzito","Azul","Pedreira BA (a confirmar)",3.1,1.9,2,2,0,0,"A04",1,"D","Veios azulados e brancos"],["CH-00111","Verde Alpi","Quartzito","Verde","Importado (a confirmar)",3,1.8,2,2,0,0,"A04",2,"B","Verde com veios claros"],["CH-00112","Carrara Branco","Mármore","Branco","Importado – Itália (a confirmar)",2.8,1.6,2,6,1,1,"B01",1,"D","Fundo branco, veios cinza suaves"],["CH-00113","Calacatta Gold","Mármore","Branco/Dourado","Importado – Itália (a confirmar)",2.9,1.65,2,3,1,0,"B01",2,"R","Veios largos dourados e cinza"],["CH-00114","Nero Marquina","Mármore","Preto","Importado – Espanha (a confirmar)",2.8,1.6,2,4,0,0,"B01",3,"D","Preto com veios brancos finos"],["CH-00115","Bege Bahia","Mármore","Bege","Pedreira BA (a confirmar)",2.8,1.7,2,7,0,2,"B02",1,"D","Bege uniforme com veios claros"],["CH-00116","Travertino Romano","Mármore","Bege/Creme","Importado – Itália (a confirmar)",2.8,1.7,2,5,0,0,"B02",2,"D","Poros e veios horizontais"],["CH-00117","Crema Marfil","Mármore","Creme","Importado – Espanha (a confirmar)",2.8,1.6,2,5,2,0,"B02",3,"D","Creme com pequenos veios"],["CH-00118","Quartzo Branco Absoluto","Quartzo","Branco","Fabricante de quartzo (a confirmar)",3.2,1.6,2,8,2,1,"B03",1,"D","Branco uniforme industrializado"],["CH-00119","Quartzo Cinza Concreto","Quartzo","Cinza","Fabricante de quartzo (a confirmar)",3.2,1.6,3,5,0,0,"B03",2,"D","Cinza concreto, 3 cm"],["CH-00120","Quartzo Calacatta Veios","Quartzo","Branco/Cinza","Fabricante de quartzo (a confirmar)",3.2,1.6,2,4,1,0,"B04",1,"D","Imitação de Calacatta"]];
+$('#demo').onclick=async e=>{e.preventDefault();if(!confirm('Adicionar 20 chapas de exemplo?'))return;
+ for(const r of SEED){const ea=EAS[r[11]];await save({code:r[0],name:r[1],type:r[2],color:r[3],supplier:r[4],lot:'LT-'+r[0].slice(-4),obs:r[14],L:r[5],H:r[6],esp:r[7],qty:r[8],res:r[9],sold:r[10],avail:Math.max(0,r[8]-r[9]-r[10]),easel:r[11],pos:r[12],sector:ea[2],corr:ea[3],status:{D:'DISPONIVEL',R:'RESERVADA',V:'VENDIDA',B:'BLOQUEADA'}[r[13]],photo:'',demo:true},'Cadastro inicial',true)}await reload()};
+$('#clr').onclick=async e=>{e.preventDefault();if(confirm('Excluir as chapas de exemplo?'))for(const s of slabs.filter(x=>x.demo))await del(s.id)};
+// ---------- navegação de telas ----------
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(document.pointerLockElement)document.exitPointerLock()}
+document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+function refresh(){dirty=true;drawGal();drawDash();drawTab();if(sel&&$('#card').style.display==='block')show(sel);if($('#q').value)search()}
+fill(null);drawLog();refresh();initDB();
+</script></body></html>
