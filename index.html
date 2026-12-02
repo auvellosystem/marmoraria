@@ -33,7 +33,7 @@ form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:
 #joy{position:absolute;left:10px;bottom:46px;display:none;grid-template-columns:repeat(3,44px);gap:4px;z-index:5}
 @media(pointer:coarse){#joy{display:grid}}
 </style></head><body>
-<nav><b>⬛ Marmoraria 3D</b><button data-v="v3" class="on">Galpão 3D</button><button data-v="vg">Galeria</button><button data-v="va">Admin</button><span id="st" style="margin-left:auto;color:var(--m)"></span><button id="lgn" style="display:none"></button></nav>
+<nav><b>Marmoraria 3D <small style="color:var(--m);font-weight:400">v4</small></b><button data-v="v3" class="on">Galpão 3D</button><button data-v="vg">Galeria</button><button data-v="va">Admin</button><span id="st" style="margin-left:auto;color:var(--m)"></span><button id="lgn" style="display:none"></button></nav>
 <main>
 <section id="v3" class="view on"><canvas id="cv"></canvas><div id="cross"></div>
 <div id="hud"><input id="q" placeholder="Buscar material, código, cor, fornecedor…" style="width:260px"><button id="bq">Buscar</button></div>
@@ -187,7 +187,7 @@ $('#demo').onclick=async e=>{e.preventDefault();if(!confirm('Adicionar 20 chapas
  for(const r of SEED){const ea=EAS[r[11]];await save({code:r[0],name:r[1],type:r[2],color:r[3],supplier:r[4],lot:'LT-'+r[0].slice(-4),obs:r[14],L:r[5],H:r[6],esp:r[7],qty:r[8],res:r[9],sold:r[10],avail:Math.max(0,r[8]-r[9]-r[10]),easel:r[11],pos:r[12],sector:ea[2],corr:ea[3],status:{D:'DISPONIVEL',R:'RESERVADA',V:'VENDIDA',B:'BLOQUEADA'}[r[13]],photo:'',demo:true},'Cadastro inicial',true)}await reload()};
 $('#clr').onclick=async e=>{e.preventDefault();if(confirm('Excluir as chapas de exemplo?'))for(const s of slabs.filter(x=>x.demo))await del(s.id)};
 // ---------- navegação de telas ----------
-function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(document.pointerLockElement)document.exitPointerLock()}
+function go(v){if(!v)return;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(document.pointerLockElement)document.exitPointerLock()}
 document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 function refresh(){dirty=true;drawGal();drawDash();drawTab();if(sel&&$('#card').style.display==='block')show(sel);if($('#q').value)search()}
 fill(null);drawLog();refresh();initDB();
